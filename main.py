@@ -1,41 +1,47 @@
-"""Cutest Dog Picture Showdown - entry builder.
+"""Build the dog-picture entry for make.fun.
 
-Copies the prepared AI-generated cute golden puppy picture
-(entry.png, in the same folder as this script) to /output/entry.png
-for the make.fun $2 bounty submission.
+Takes the golden-puppy picture that sits next to this file and
+places a copy at /output/entry.png, the path the bounty reads.
+The picture is already sized for the bounty, and this script
+double-checks that before it finishes.
 """
-import os
-import shutil
+
 from pathlib import Path
+import shutil
 
 from PIL import Image
 
-MAX_BYTES = 1 * 1024 * 1024  # 1 MiB
-MAX_DIM = 1024
+# Bounty caps for the picture file.
+SIZE_LIMIT = 1048576
+SIDE_LIMIT = 1024
 
-HERE = Path(__file__).resolve().parent
-SRC = HERE / "entry.png"
-OUT_DIR = Path("/output")
-OUT = OUT_DIR / "entry.png"
+SCRIPT_DIR = Path(__file__).parent
+PICTURE = SCRIPT_DIR / "entry.png"
+TARGET_DIR = Path("/output")
+TARGET = TARGET_DIR / "entry.png"
+
+
+def check_picture(path):
+    """Return (width, height, bytes) or raise when a cap is broken."""
+    total = path.stat().st_size
+    if total > SIZE_LIMIT:
+        raise ValueError(f"picture is {total} bytes, over the 1 MiB cap")
+    with Image.open(path) as photo:
+        width, height = photo.size
+    if width > SIDE_LIMIT or height > SIDE_LIMIT:
+        raise ValueError(f"picture is {width}x{height}, over 1024x1024")
+    return width, height, total
 
 
 def main():
-    if not SRC.exists():
-        raise FileNotFoundError(f"Source image not found: {SRC}")
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(SRC, OUT)
-    size = OUT.stat().st_size
-    print(f"Wrote {OUT} ({size} bytes, {size / 1024:.1f} KiB)")
-    # Validation: output must exist, be <= 1 MiB, and <= 1024x1024.
-    if not OUT.exists():
-        raise FileNotFoundError(f"Output image missing: {OUT}")
-    if size > MAX_BYTES:
-        raise ValueError(f"Output too large: {size} bytes > {MAX_BYTES} bytes (1 MiB)")
-    with Image.open(OUT) as im:
-        width, height = im.size
-    if width > MAX_DIM or height > MAX_DIM:
-        raise ValueError(f"Output too big: {width}x{height} > {MAX_DIM}x{MAX_DIM}")
-    print(f"Checked OK: {width}x{height}, {size} bytes <= 1 MiB")
+    if not PICTURE.is_file():
+        raise FileNotFoundError(f"no picture next to this script: {PICTURE}")
+    TARGET_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(PICTURE, TARGET)
+    width, height, total = check_picture(TARGET)
+    if not TARGET.is_file():
+        raise FileNotFoundError(f"entry did not land at {TARGET}")
+    print(f"entry ready: {TARGET} ({width}x{height}, {total} bytes, {total / 1024:.1f} KiB)")
 
 
 if __name__ == "__main__":
